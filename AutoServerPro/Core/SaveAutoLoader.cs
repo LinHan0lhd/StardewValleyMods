@@ -38,15 +38,62 @@ public class SaveAutoLoader
         }
 
         string src = DetermineLoadSource(saveName);
+        if (TryLoadFromSource(saveName, src))
+        {
+            Game1.multiplayerMode = 2;
+            return true;
+        }
+
+        // 临时存档可能是强杀进程留下的半成品 失败就回退正式存档
+        if (src == "TempSaves")
+        {
+            _monitor.Log("临时存档不可用 回退到正式存档 Saves...", LogLevel.Warn);
+            if (TryLoadFromSource(saveName, "Saves"))
+            {
+                Game1.multiplayerMode = 2;
+                return true;
+            }
+        }
+
+        // 返回 true 阻止自动创建新档 避免覆盖还能修复的存档
+        _monitor.Log($"存档 {saveName} 两个目录都无法加载 请检查存档文件", LogLevel.Error);
+        return true;
+    }
+
+    private bool TryLoadFromSource(string saveName, string src)
+    {
         if (src == "TempSaves")
             _pathManager.RedirectSavesToTemp();
         else
             _pathManager.RedirectSavesToOriginal();
 
         _monitor.Log($"存档目录：{src}", LogLevel.Info);
-        _monitor.Log($"加载存档：{saveName}", LogLevel.Info);
+        string dir = Path.Combine(_pathManager.CurrentSavesPath, saveName);
+        if (!Directory.Exists(dir))
+        {
+            _monitor.Log($"存档目录不存在：{dir}", LogLevel.Warn);
+            return false;
+        }
+
+        // 先验证存档能读 再交给游戏加载 避免静默失败退回标题
+        string error;
+        SaveGame data;
+        try
+        {
+            data = SaveGame.TryReadSaveFileWithFallback(saveName, out error, out _);
+        }
+        catch (Exception ex)
+        {
+            data = null;
+            error = ex.Message;
+        }
+        if (data == null)
+        {
+            _monitor.Log($"存档校验失败（{src}/{saveName}）：{error}", LogLevel.Warn);
+            return false;
+        }
+
         LoadSave(saveName);
-        Game1.multiplayerMode = 2;
         return true;
     }
 
@@ -94,7 +141,7 @@ public class SaveAutoLoader
             CurrentSaveName = saveName;
             if (Game1.activeClickableMenu is TitleMenu menu)
                 menu.exitThisMenu(false);
-            _monitor.Log($"存档 {saveName} 加载成功", LogLevel.Info);
+            _monitor.Log($"存档 {saveName} 校验通过 开始加载", LogLevel.Info);
         }
         catch (Exception ex)
         {

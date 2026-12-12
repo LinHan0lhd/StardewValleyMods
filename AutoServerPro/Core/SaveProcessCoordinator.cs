@@ -30,6 +30,8 @@ public class SaveProcessCoordinator
     private bool _isSaving, _waitingForFestivalEnd, _saveRequestedDuringFestival, _pendingSave, _pendingQuit;
     private int _stopWaitTicks;
     private int _stopTimeoutTicks;
+    private int _saveElapsedTicks;
+    private const int SaveTimeoutTicks = 60 * 120;
     private GameStateSnapshot _pendingSnapshot;
 
     public bool IsSavingComplete { get; private set; }
@@ -136,6 +138,7 @@ public class SaveProcessCoordinator
     {
         try
         {
+            _monitor.Log("保存开始 > 同步农场助手数据", LogLevel.Debug);
             if (Game1.IsMasterGame)
             {
                 foreach (var kvp in Game1.otherFarmers.Roots)
@@ -155,11 +158,14 @@ public class SaveProcessCoordinator
                 }
             }
 
+            _monitor.Log("保存 > 农场助手数据完成 开始快照", LogLevel.Debug);
             _pathManager.RedirectSavesToTemp();
             _pendingSnapshot = CreateSnapshot();
+            _monitor.Log("保存 > 快照完成 开始写盘", LogLevel.Debug);
 
             SaveGame.IsProcessing = true;
             _saveCoroutine = (IEnumerator<int>)GetSaveEnumeratorMethod.Invoke(null, null);
+            _saveElapsedTicks = 0;
             _isSaving = true;
             IsSavingComplete = false;
         }
@@ -205,6 +211,7 @@ public class SaveProcessCoordinator
         _saveCoroutine = null;
         SaveGame.IsProcessing = false;
         _pendingSnapshot = null;
+        _saveElapsedTicks = 0;
     }
 
     public void UpdateSave()
@@ -217,6 +224,17 @@ public class SaveProcessCoordinator
         }
 
         if (!_isSaving || _saveCoroutine == null) return;
+
+        // 超时兜底 避免卡在保存只能强杀 强杀又会留下损坏的临时存档
+        _saveElapsedTicks++;
+        if (_saveElapsedTicks > SaveTimeoutTicks)
+        {
+            _monitor.Log("保存超过 120 秒未完成 已中止并恢复正式存档路径", LogLevel.Error);
+            CleanupSaveState();
+            _pathManager.RedirectSavesToOriginal();
+            if (_pendingQuit) RequestQuit();
+            return;
+        }
 
         try
         {
