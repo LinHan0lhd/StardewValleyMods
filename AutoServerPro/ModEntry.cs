@@ -53,7 +53,15 @@ public class ModEntry : Mod
             _cpuDispatcher.Install();
 
         _cabinGenerator = new CabinGenerator(Monitor);
-        _cabinSyncManager = new CabinSyncManager(helper, Monitor);
+        if (_config.EnableCabinSync)
+        {
+            _cabinSyncManager = new CabinSyncManager(helper, Monitor);
+            Monitor.Log("[小屋同步] 已启用", LogLevel.Info);
+        }
+        else
+        {
+            Monitor.Log("[小屋同步] 已禁用 使用原版小屋同步", LogLevel.Warn);
+        }
 
         RegisterCommands();
         BindEvents();
@@ -172,6 +180,22 @@ public class ModEntry : Mod
         Helper.Events.Multiplayer.PeerConnected += OnPeerConnected;
         Helper.Events.Multiplayer.PeerDisconnected += OnPeerDisconnected;
         Helper.Events.GameLoop.DayStarted += OnDayStarted;
+        Helper.Events.GameLoop.SaveLoaded += OnSaveLoadedDiagnostics;
+    }
+
+    /// <summary>诊断联机模式和小屋数量 方便定位连不上问题</summary>
+    private void OnSaveLoadedDiagnostics(object _, SaveLoadedEventArgs __)
+    {
+        try
+        {
+            int cabins = Game1.getFarm()?.buildings.Count(b => b?.buildingType.Value == "Cabin") ?? -1;
+            Monitor.Log($"[诊断] 联机模式={Game1.multiplayerMode} 服务器={(Game1.server != null ? "已启动" : "未启动")} " +
+                        $"主机={Game1.IsMasterGame} 小屋数={cabins} 小屋同步={_config.EnableCabinSync}", LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log($"[诊断] 读取失败: {ex.Message}", LogLevel.Warn);
+        }
     }
 
     private void OnDayStarted(object _, DayStartedEventArgs __)
