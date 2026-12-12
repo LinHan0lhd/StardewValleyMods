@@ -201,7 +201,7 @@ public class CabinSyncManager
                 if (cabin.OwnerId == message.FarmerID)
                 {
                     message.Reader.BaseStream.Position = position;
-                    Game1.multiplayer.processIncomingMessage(message);
+                    Game1.Multiplayer.processIncomingMessage(message);
                 }
                 return false;
             }
@@ -230,7 +230,7 @@ public class CabinSyncManager
     private static void HandleFarmMessage(IncomingMessage message, Farm farm)
     {
         var before = CaptureCabins(farm);
-        Game1.multiplayer.processIncomingMessage(message);
+        Game1.Multiplayer.processIncomingMessage(message);
 
         Vector2? requestedPosition = null;
         CabinState ownBefore = before.FirstOrDefault(state => state.OwnerId == message.FarmerID);
@@ -459,8 +459,8 @@ public class CabinSyncManager
         FilterState state = EnterFullSync(peer);
         try
         {
-            byte[] bytes = Game1.multiplayer.writeObjectFullBytes<GameLocation>(
-                Game1.multiplayer.locationRoot(location), peer);
+            byte[] bytes = Game1.Multiplayer.writeObjectFullBytes<GameLocation>(
+                Game1.Multiplayer.locationRoot(location), peer);
             Game1.server.sendMessage(peer, 3, Game1.serverHost.Value, forceCurrent, bytes);
         }
         finally
