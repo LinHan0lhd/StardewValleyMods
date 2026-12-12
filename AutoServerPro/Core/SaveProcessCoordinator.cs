@@ -87,6 +87,12 @@ public class SaveProcessCoordinator
             return;
         }
         _waitingForFestivalEnd = false;
+        // 节日期间临时切单机 结束后必须恢复联机 否则玩家连不上
+        if (!_pendingQuit && Game1.multiplayerMode == 0)
+        {
+            Game1.multiplayerMode = 2;
+            _monitor.Log("节日结束 > 恢复联机模式", LogLevel.Info);
+        }
         if (_saveRequestedDuringFestival) { _saveRequestedDuringFestival = false; ForceSaveNow(); }
     }
 
