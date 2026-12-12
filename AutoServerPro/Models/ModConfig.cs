@@ -5,7 +5,6 @@ public class ModConfig
     public string Language { get; set; } = "zh";
     public string petname { get; set; } = "Fido";
     public bool EnableSceneSync { get; set; } = true;
-    public bool EnableCabinSync { get; set; } = true;
     public long SyncPlayerId { get; set; } = 0;
 
     public string CustomSavesPath { get; set; } = "";
